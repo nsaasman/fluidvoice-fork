@@ -2430,26 +2430,63 @@ extension AIEnhancementSettingsView {
     }
 
     var addModelSection: some View {
-        HStack(spacing: 8) {
-            TextField("Enter model name", text: self.$viewModel.newModelName)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit {
-                    if !self.viewModel.newModelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        self.viewModel.addNewModel()
+        VStack(alignment: .leading, spacing: 6) {
+            if let suggestion = self.localModelSuggestion {
+                Button(action: { self.viewModel.newModelName = suggestion.modelID }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                        Text("Suggest: \(suggestion.label)")
                     }
+                    .font(.caption)
                 }
-            Button("Add") { self.viewModel.addNewModel() }
-                .fluidCompactButton(isReady: true)
-                .frame(minWidth: AISettingsLayout.compactActionMinWidth, minHeight: AISettingsLayout.controlHeight)
-                .disabled(self.viewModel.newModelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("Cancel") {
-                self.viewModel.showingAddModel = false
-                self.viewModel.newModelName = ""
+                .fluidCompactButton()
+                .help(suggestion.tooltip)
             }
-            .fluidButton(.compact, size: .compact)
-            .frame(minWidth: AISettingsLayout.compactActionMinWidth, minHeight: AISettingsLayout.controlHeight)
+
+            HStack(spacing: 8) {
+                TextField("Enter model name", text: self.$viewModel.newModelName)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit {
+                        if !self.viewModel.newModelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            self.viewModel.addNewModel()
+                        }
+                    }
+                Button("Add") { self.viewModel.addNewModel() }
+                    .fluidCompactButton(isReady: true)
+                    .frame(minWidth: AISettingsLayout.compactActionMinWidth, minHeight: AISettingsLayout.controlHeight)
+                    .disabled(self.viewModel.newModelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Cancel") {
+                    self.viewModel.showingAddModel = false
+                    self.viewModel.newModelName = ""
+                }
+                .fluidButton(.compact, size: .compact)
+                .frame(minWidth: AISettingsLayout.compactActionMinWidth, minHeight: AISettingsLayout.controlHeight)
+            }
         }
         .padding(.leading, AISettingsLayout.rowLeadingIndent)
+    }
+
+    /// One-tap suggestion for local providers whose default model list is intentionally empty
+    /// (see `ModelRepository.defaultModels(for:)` — Ollama/LM Studio users each run their own
+    /// models, so we don't want to auto-select one for them). This only pre-fills the "Add Model"
+    /// text field; the user still has to press Add.
+    private var localModelSuggestion: (modelID: String, label: String, tooltip: String)? {
+        let id = self.viewModel.selectedProviderID.lowercased()
+        if id.contains("ollama") {
+            return (
+                modelID: "hf.co/superwhisper/s1-mini-GGUF:Q4_K_M",
+                label: "s1-mini (dictation cleanup)",
+                tooltip: "SuperWhisper's small local model for cleaning up dictation. Pull it first with: ollama pull hf.co/superwhisper/s1-mini-GGUF:Q4_K_M"
+            )
+        }
+        if id.contains("lmstudio") {
+            return (
+                modelID: "superwhisper/s1-mini-GGUF",
+                label: "s1-mini (dictation cleanup)",
+                tooltip: "SuperWhisper's small local model for cleaning up dictation. Download it in LM Studio first — the exact model ID may need adjusting to match what LM Studio's local server reports."
+            )
+        }
+        return nil
     }
 
     var reasoningConfigSection: some View {
